@@ -134,24 +134,11 @@ dialog h2{font-size:clamp(1.25rem,5vw,1.9rem);margin:6px 44px 18px 0}
 .cursor dialog,.cursor dialog *{cursor:auto!important}
 .cursor dialog :is(a,button,input,label){cursor:pointer!important}
 
-/* Recruiter mode */
-.rec-bar{display:none}
-.recruiter .rec-bar{display:flex;flex-wrap:wrap;gap:14px;padding-top:92px}
-.rec-bar .btn{flex:1 1 200px;min-height:62px;font-size:1.2rem}
-.recruiter{scroll-behavior:auto}
-.recruiter *,.recruiter *::before,.recruiter *::after{animation:none!important;transition:none!important}
-.recruiter .rv:not(.in){opacity:1;translate:none}
-.recruiter :is(#stars,.crt,.sun,.floor,#hots,#minimap,#toasts,#laser,.coin,.cur,.dot,#enter,#lvl,#coins,#mute,#gyro,.xp){display:none!important}
-.recruiter .hero{min-height:0;background:none}
-.recruiter .hero-in{padding-top:36px}
-.recruiter.cursor,.recruiter.cursor *{cursor:auto!important}
-.recruiter.cursor :is(a,button),.recruiter.cursor :is(a,button) *{cursor:pointer!important}
-
 /* Reduced motion */
 .calm{scroll-behavior:auto}
 .calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}
 .calm .rv:not(.in){opacity:1;translate:none}
-.recruiter .rip,.calm .rip{display:none}
+.calm .rip{display:none}
 
 /* Platform picker */
 .dev-pick{display:none}

@@ -25,9 +25,9 @@ const hasGL = (() => {
   } catch { return false; }
 })();
 const autoLite = !fine || innerWidth < 800 || (navigator.hardwareConcurrency || 8) < 4 || (navigator.deviceMemory || 8) < 4 || !hasGL || osCalm;
-const state = { recruiter: store.get('recruiter', false), fx: store.get('fx', null), calm: store.get('calm', osCalm), sound: store.get('sound', true), music: store.get('music', true) };
+const state = { fx: store.get('fx', null), calm: store.get('calm', osCalm), sound: store.get('sound', true), music: store.get('music', true) };
 const isLite = () => state.fx ? state.fx === 'lite' : autoLite;
-const plain = () => state.recruiter || isLite() || state.calm;
+const plain = () => isLite() || state.calm;
 
 /* ---------- Audio ---------- */
 let actx;
@@ -57,7 +57,7 @@ const play = name => {
 let bgm = null, place = 'home', warping = false;
 const TRACK = { home: 'synth', missions: 'synth' };
 const music = () => {
-  const on = state.sound && state.music && !state.recruiter && !document.hidden && actx?.state === 'running';
+  const on = state.sound && state.music && !document.hidden && actx?.state === 'running';
   if (!on) return bgm?.stop();
   bgm ||= createBgm(actx);
   bgm.zone(warping || root.classList.contains('menu-on') ? 'epic' : TRACK[place] || 'ambient', warping);
@@ -74,14 +74,13 @@ document.addEventListener('click', e => { if (e.target.closest('a,button')) play
 
 /* ---------- Toasts and dialogs ---------- */
 const toast = (title, text) => {
-  if (state.recruiter) return;
   const t = el('div', { class: 'ach' }, el('b', {}, title), el('span', {}, text));
   $('#toasts').append(t);
   setTimeout(() => t.remove(), 4500);
 };
 const got = new Set(store.get('ach', []));
 const achieve = (id, title, text) => {
-  if (got.has(id) || state.recruiter) return;
+  if (got.has(id)) return;
   got.add(id);
   store.set('ach', [...got]);
   toast('ACHIEVEMENT: ' + title, text);
@@ -110,7 +109,7 @@ const drawHud = () => {
 const map = $('#minimap');
 LEVELS.forEach(([id, name]) => map.append(el('a', { href: '#' + id, 'aria-label': name, title: name })));
 const spy = new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting || state.recruiter) return;
+  if (!e.isIntersecting) return;
   const id = place = root.dataset.zone = e.target.id;
   music();
   $$('a', map).forEach(a => a.classList.toggle('on', a.hash === '#' + id));
@@ -298,7 +297,7 @@ field.append($('.line'), el('div', { class: 'map', role: 'group', 'aria-label': 
 const zone = $('#zone');
 const scout = () => {
   const r = $('#quests').getBoundingClientRect();
-  if (state.recruiter || r.bottom < 0 || r.top > innerHeight) return;
+  if (r.bottom < 0 || r.top > innerHeight) return;
   const p = Math.min(1, Math.max(0, (innerHeight * .7 - r.top) / r.height));
   strip.style.transform = `translateX(${-32 - 64 * (12 + p * 22)}px)`;
   zone.setAttribute('r', (190 - 136 * p).toFixed(1));
@@ -505,10 +504,8 @@ const startGL = async () => {
   } catch { root.classList.remove('gl-on'); }
 };
 const apply = () => {
-  const { recruiter, calm, sound } = state;
-  Object.entries({ recruiter, calm, game: !recruiter, lite: isLite() }).forEach(([c, on]) => root.classList.toggle(c, on));
-  if (recruiter) delete root.dataset.zone;
-  $('#rec').setAttribute('aria-pressed', recruiter);
+  const { calm, sound } = state;
+  Object.entries({ calm, game: true, lite: isLite() }).forEach(([c, on]) => root.classList.toggle(c, on));
   $('#mute').setAttribute('aria-pressed', sound);
   $('#mute').textContent = sound ? '♪' : '✕♪';
   $('#mute').setAttribute('aria-label', sound ? 'Mute sound' : 'Turn sound on');
@@ -519,7 +516,7 @@ const apply = () => {
   music();
   $(`input[name=fx][value=${isLite() ? 'lite' : 'ultra'}]`).checked = true;
   if (!ready) return;
-  const k = recruiter || !hasGL ? '' : `gl-${isLite()}-${calm}`;
+  const k = !hasGL ? '' : `gl-${isLite()}-${calm}`;
   if (k !== glKey) { glKey = k; stopGL(); if (k) startGL(); }
 };
 const set = (k, v) => { state[k] = v; store.set(k, v); if (k === 'sound') wake(); apply(); };
@@ -528,7 +525,6 @@ $('#s-music').addEventListener('change', e => set('music', e.target.checked));
 $('#s-calm').addEventListener('change', e => set('calm', e.target.checked));
 $$('input[name=fx]').forEach(r => r.addEventListener('change', () => set('fx', r.value)));
 $('#mute').addEventListener('click', () => set('sound', !state.sound));
-$('#rec').addEventListener('click', () => { set('recruiter', !state.recruiter); watch(); });
 $('#cfg').addEventListener('click', () => settings.showModal());
 
 /* ---------- Main menu ---------- */
@@ -546,7 +542,6 @@ const enter = () => {
 menu.addEventListener('click', e => {
   const act = e.target.closest('button')?.dataset.act;
   if (act === 'start') enter();
-  if (act === 'recruiter') { set('recruiter', true); enter(); }
   if (act === 'sound') set('sound', !state.sound);
   if (act === 'settings') settings.showModal();
   if (act === 'credits') $('#credits').hidden = !$('#credits').hidden;
@@ -561,10 +556,9 @@ menu.addEventListener('keydown', e => {
 
 apply();
 drawHud();
-let menuSeen = state.recruiter;
-try { menuSeen ||= !!sessionStorage.getItem('menu'); } catch { /* storage blocked */ }
+let menuSeen = false;
+try { menuSeen = !!sessionStorage.getItem('menu'); } catch { /* storage blocked */ }
 if (!menuSeen) { root.classList.add('menu-on'); menu.inert = true; }
-if (state.recruiter && !root.classList.contains('booted')) $('#start').click();
 await new Promise(done => {
   const check = () => root.classList.contains('booted') && (mo.disconnect(), done());
   const mo = new MutationObserver(check);
