@@ -14,6 +14,7 @@
     const behind = [$('main'), $('.hud'), $('footer'), $('.skip')];
     behind.forEach(e => { e.inert = true; });
     let finished = false;
+    boot.style.animation = 'none';
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -31,7 +32,6 @@
       if (finished) return;
       start.classList.add('show');
       start.focus({ preventScroll: true });
-      setTimeout(finish, 2500);
     }, 1400);
   });
 

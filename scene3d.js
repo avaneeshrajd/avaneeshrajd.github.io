@@ -827,7 +827,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
 
   const layoutOrbs = dt => {
     const r = stage && stage.getBoundingClientRect();
-    orbs.visible = !!r && r.height > 0 && r.bottom > 0 && r.top < H && !root.classList.contains('menu-on');
+    orbs.visible = !!r && r.height > 0 && r.bottom > 0 && r.top < H;
     if (!orbs.visible) { pop?.classList.remove('show'); return; }
     if (!calm) spin += dt;
     const u = 2 * halfH / H, { cols, k } = treeGrid(r.width), active = hover >= 0 ? hover : pinned;
@@ -880,7 +880,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     last = ms;
     if (!calm) now += dt;
     time.value = now;
-    const sy = scrollY, menu = root.classList.contains('menu-on'), wide = W >= 900;
+    const sy = scrollY, wide = W >= 900;
     const damp = k => snap || calm ? 1 : 1 - Math.exp(-k * dt);
 
     let i = 0;
@@ -931,11 +931,11 @@ const tone = smooth((P - mood - .55) / .45), mix = (x, y) => x + (y - x) * tone;
     portalA.value = rimMat.opacity = smooth((P - 5.2) / .8);
     portal.visible = portalA.value > 0;
 
-    const e = menu ? 0 : Math.sin(Math.PI * smooth(sy / Math.max(1, sizes[0] - H * .35)));
-    const m = menu ? 0 : clamp((H * 1.05 - (aboutY - sy)) / (H * .75)), b = smooth(m);
+    const e = Math.sin(Math.PI * smooth(sy / Math.max(1, sizes[0] - H * .35)));
+    const m = clamp((H * 1.05 - (aboutY - sy)) / (H * .75)), b = smooth(m);
     if (e > .9 && active === 0 && !exploded) { exploded = true; onExplode(); }
     const halfW = halfH * W / H, base = wide ? clamp(halfW / 8.4, .5, 1.05) : clamp(halfW * 2 / 7, .4, .9);
-    const hx = menu ? (wide ? .46 : 0) : wide ? .48 : 0, hy = menu ? (wide ? .02 : .52) : wide ? .1 : .52 + sy / H * 2;
+    const hx = wide ? .48 : 0, hy = wide ? .1 : .52 + sy / H * 2;
     const ay = 1 - 2 * (aboutY - sy + 50) / H;
     target.set((hx + (.55 - hx) * b) * halfW, (hy + (ay - hy) * b) * halfH, -DEPTH);
     let s = base * (1 - .24 * e) * (1 - .5 * b), w = 0;
@@ -992,7 +992,7 @@ const tone = smooth((P - mood - .55) / .45), mix = (x, y) => x + (y - x) * tone;
     composer ? composer.render(dt) : renderer.render(scene, cam);
 
     if (hots) {
-      const show = !menu && !warp && active === 0 && morph >= 1 && b < .04 && headset.visible;
+      const show = !warp && active === 0 && morph >= 1 && b < .04 && headset.visible;
       hots.classList.toggle('show', show);
       if (show) hotList.forEach(h => {
         const o = {};

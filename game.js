@@ -60,7 +60,7 @@ const music = () => {
   const on = state.sound && state.music && !document.hidden && actx?.state === 'running';
   if (!on) return bgm?.stop();
   bgm ||= createBgm(actx);
-  bgm.zone(warping || root.classList.contains('menu-on') ? 'epic' : TRACK[place] || 'ambient', warping);
+  bgm.zone(warping ? 'epic' : TRACK[place] || 'ambient', warping);
   bgm.start();
 };
 document.addEventListener('visibilitychange', music);
@@ -478,7 +478,7 @@ const markDevice = i => picks.forEach((b, k) => b.setAttribute('aria-pressed', k
 picks.forEach((b, i) => b.addEventListener('click', () => { closeHots(); gl?.setDevice(i); }));
 
 /* ---------- Modes ---------- */
-let token = 0, glKey = '', ready = false;
+let token = 0, glKey = '';
 const stopGL = () => {
   token++;
   root.classList.remove('gl-on');
@@ -510,12 +510,10 @@ const apply = () => {
   $('#mute').textContent = sound ? '♪' : '✕♪';
   $('#mute').setAttribute('aria-label', sound ? 'Mute sound' : 'Turn sound on');
   $('#s-sound').checked = sound;
-  $('[data-act=sound]').textContent = 'SOUND: ' + (sound ? 'ON' : 'OFF');
   $('#s-calm').checked = calm;
   $('#s-music').checked = state.music;
   music();
   $(`input[name=fx][value=${isLite() ? 'lite' : 'ultra'}]`).checked = true;
-  if (!ready) return;
   const k = !hasGL ? '' : `gl-${isLite()}-${calm}`;
   if (k !== glKey) { glKey = k; stopGL(); if (k) startGL(); }
 };
@@ -527,51 +525,16 @@ $$('input[name=fx]').forEach(r => r.addEventListener('change', () => set('fx', r
 $('#mute').addEventListener('click', () => set('sound', !state.sound));
 $('#cfg').addEventListener('click', () => settings.showModal());
 
-/* ---------- Main menu ---------- */
-const menu = $('#menu'), behind = ['main', '.hud', 'footer', '.skip', '#ghud', '#minimap'].map(s => $(s));
-const enter = () => {
-  root.classList.remove('menu-on');
-  music();
-  behind.forEach(b => { b.inert = false; });
-  try { sessionStorage.setItem('menu', '1'); } catch { /* storage blocked */ }
-  const home = $('#home');
-  home.tabIndex = -1;
-  home.focus({ preventScroll: true });
-  watch();
-};
-menu.addEventListener('click', e => {
-  const act = e.target.closest('button')?.dataset.act;
-  if (act === 'start') enter();
-  if (act === 'sound') set('sound', !state.sound);
-  if (act === 'settings') settings.showModal();
-  if (act === 'credits') $('#credits').hidden = !$('#credits').hidden;
-});
-menu.addEventListener('keydown', e => {
-  const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-  if (!d) return;
-  e.preventDefault();
-  const b = $$('button', menu), i = b.indexOf(document.activeElement);
-  b[(i + d + b.length) % b.length].focus();
-});
-
+/* ---------- Start ---------- */
+// The 3D scene loads behind the boot screen, so it is ready when the visitor clicks START.
 apply();
 drawHud();
-let menuSeen = false;
-try { menuSeen = !!sessionStorage.getItem('menu'); } catch { /* storage blocked */ }
-if (!menuSeen) { root.classList.add('menu-on'); menu.inert = true; }
 await new Promise(done => {
   const check = () => root.classList.contains('booted') && (mo.disconnect(), done());
   const mo = new MutationObserver(check);
   mo.observe(root, { attributes: true, attributeFilter: ['class'] });
   check();
 });
-if (menuSeen) watch();
-else {
-  menu.inert = false;
-  behind.forEach(b => { b.inert = true; });
-  $('button', menu).focus();
-}
-ready = true;
-apply();
+watch();
 // Plays right away where the browser allows it; otherwise the first click or key press starts it.
 wake();
