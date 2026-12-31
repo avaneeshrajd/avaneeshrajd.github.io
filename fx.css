@@ -94,6 +94,10 @@ footer{padding-bottom:96px}
 .back .badge{font-size:.98rem;line-height:1.35}
 .cart-art{display:grid;place-items:center;height:236px;flex:none;border-radius:8px;background:radial-gradient(circle at 70% 20%,var(--a),transparent 66%),linear-gradient(150deg,var(--b),#07060f)}
 .cart-logo{width:160px;height:160px;border-radius:22px;object-fit:cover;border:1px solid var(--cyan);box-shadow:0 0 20px rgba(0,240,255,.45)}
+.has-clip{position:relative;overflow:hidden}
+.has-clip .clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.has-clip .cart-logo{position:absolute;left:10px;top:10px;width:52px;height:52px;border-radius:12px}
+.dlg-body .clip{width:100%;height:auto;aspect-ratio:16/9;background:#000}
 .num{font:900 4.6rem var(--head);color:rgba(255,255,255,.4)}
 .foil{position:absolute;inset:0;opacity:0;pointer-events:none;mix-blend-mode:color-dodge;transition:opacity .3s;background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),rgba(255,255,255,.5),transparent 45%),repeating-linear-gradient(115deg,rgba(255,43,214,.28) 0 8%,rgba(0,240,255,.28) 14%,rgba(182,255,59,.24) 20%,rgba(138,92,255,.28) 28%) var(--fx,50%) var(--fy,50%)/250% 250%}
 .now:hover .foil{opacity:.65}
@@ -321,3 +325,9 @@ html{transition:--zone .9s,--zone2 .9s,--sky .9s}
 /* Start button */
 #start{padding:16px 34px;border:2px solid var(--cyan);background:rgba(0,240,255,.08);box-shadow:0 0 22px rgba(0,240,255,.35)}
 #start:hover{color:var(--bg);background:var(--cyan);text-shadow:none;animation:none}
+
+/* Achievements: verification links, and an even grid for eight cards */
+.verify{display:flex;align-items:center;width:fit-content;min-height:32px;font-weight:700;color:#ffe14d;text-decoration:underline;text-underline-offset:3px}
+.verify:hover{color:#fff}
+@media(min-width:700px) and (max-width:1079px){.trophies{grid-template-columns:1fr 1fr}}
+@media(min-width:1080px){.trophies{grid-template-columns:repeat(4,1fr)}.trophies li{padding:22px 16px;gap:12px}}

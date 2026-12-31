@@ -94,6 +94,7 @@ const openDlg = (kicker, title, ...body) => {
   $('.dlg-body', dlg).replaceChildren(...body);
   dlg.showModal();
   dlg.scrollTop = 0;
+  syncClips();
 };
 
 /* ---------- XP, coins, minimap ---------- */
@@ -314,7 +315,7 @@ const games = $$('.mission').map((m, i) => {
   return {
     m, num: '0' + (i + 1), cat: txt('.px'), title: txt('h3'), sub: txt('.sub'), badge: txt('.badge'), style: shot.getAttribute('style'),
     pts: $$('.pts li', m).map(x => x.textContent), tags: $$('.tags li', m).map(x => x.textContent),
-    href: a.href, store: a.textContent.trim(), logo: $('.logo', m)?.getAttribute('src')
+    href: a.href, store: a.textContent.trim(), logo: $('.logo', m)?.getAttribute('src'), clip: m.dataset.clip
   };
 });
 const logoOf = g => {
@@ -324,13 +325,30 @@ const logoOf = g => {
   i.addEventListener('error', () => i.replaceWith(num()));
   return i;
 };
+// Card clips are decorative and get their sources only when the deck is near; the briefing has a version with controls.
+const clipOf = (g, controls) => {
+  const v = el('video', { class: 'clip', loop: '', playsinline: '', preload: 'none', width: 1280, height: 720 });
+  v.muted = true;
+  if (controls) {
+    v.controls = true;
+    v.poster = `${g.clip}.jpg`;
+    v.src = `${g.clip}.mp4`;
+    v.setAttribute('aria-label', g.title + ' gameplay clip, no sound');
+  } else v.setAttribute('aria-hidden', 'true');
+  return v;
+};
+const artOf = g => {
+  if (!g.clip) return el('div', { class: 'cart-art' }, logoOf(g));
+  g.video = clipOf(g, false);
+  return el('div', { class: 'cart-art has-clip' }, g.video, logoOf(g));
+};
 const list = (cls, items) => el('ul', { class: cls }, ...items.map(t => el('li', {}, t)));
 const storeLink = g => el('a', { class: 'btn', href: g.href, target: '_blank', rel: 'noopener' }, g.store);
 const brief = g => {
   const role = g.badge.startsWith('Role:') ? g.badge.slice(5).trim() : '';
   const row = (k, ...v) => el('section', { class: 'row' }, el('h3', {}, k), ...v);
   openDlg('MISSION BRIEFING ' + g.num, g.title, ...[
-    el('div', { class: 'brief-top', style: g.style }, logoOf(g)),
+    g.clip ? clipOf(g, true) : el('div', { class: 'brief-top', style: g.style }, logoOf(g)),
     row('Objective', el('p', {}, g.sub)),
     role ? row('Role', el('p', {}, role)) : null,
     g.badge && !role ? row(g.badge.startsWith('Client') ? 'Contract' : 'Status', el('p', {}, g.badge)) : null,
@@ -342,7 +360,7 @@ const deck = el('div', { id: 'deck', role: 'group', 'aria-roledescription': 'car
 games.forEach(g => {
   g.back = el('div', { class: 'face back' }, el('p', { class: 'px' }, 'LOADOUT'), el('h3', {}, g.title), g.tags.length ? list('tags', g.tags) : el('p', {}, g.pts[0]), g.badge ? el('p', { class: 'badge' }, g.badge) : null, storeLink(g));
   g.el = el('div', { class: 'cart', style: g.style }, el('div', { class: 'cart-in' },
-    el('div', { class: 'face front' }, el('div', { class: 'cart-art' }, logoOf(g)), el('p', { class: 'px' }, g.cat), el('h3', {}, g.title), el('p', { class: 'sub' }, g.sub), el('i', { class: 'foil' })), g.back));
+    el('div', { class: 'face front' }, artOf(g), el('p', { class: 'px' }, g.cat), el('h3', {}, g.title), el('p', { class: 'sub' }, g.sub), el('i', { class: 'foil' })), g.back));
   g.el.addEventListener('pointermove', e => {
     const r = g.el.getBoundingClientRect();
     g.el.style.setProperty('--fx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
@@ -352,7 +370,22 @@ games.forEach(g => {
 });
 const btn = (text, name, f) => { const b = el('button', { type: 'button', 'aria-label': name }, text); b.addEventListener('click', f); return b; };
 const nowPlaying = el('p', { class: 'sr', 'aria-live': 'polite' });
-let live = games, cur = 0, flipped = false;
+let live = games, cur = 0, flipped = false, deckSeen = false;
+const syncClips = () => games.forEach(g => {
+  const v = g.video;
+  if (!v) return;
+  const on = deckSeen && live[cur] === g && !flipped && !state.calm && !dlg.open && !navigator.connection?.saveData;
+  if (!on) return v.pause();
+  if (!v.src) v.src = `${g.clip}.mp4`;
+  v.play().catch(() => { /* the poster stays visible */ });
+});
+new IntersectionObserver((es, io) => {
+  if (!es.some(e => e.isIntersecting)) return;
+  io.disconnect();
+  games.forEach(g => { if (g.video) g.video.poster = `${g.clip}.jpg`; });
+}, { rootMargin: '600px' }).observe(deck);
+new IntersectionObserver(es => { deckSeen = es[es.length - 1].isIntersecting; syncClips(); }, { threshold: .25 }).observe(deck);
+dlg.addEventListener('close', () => { $$('video', dlg).forEach(v => v.pause()); syncClips(); });
 const layout = () => {
   games.forEach(g => { g.el.hidden = !live.includes(g); });
   live.forEach((g, i) => {
@@ -365,6 +398,7 @@ const layout = () => {
     g.el.setAttribute('aria-hidden', !me);
     g.back.inert = !(me && flipped);
   });
+  syncClips();
   nowPlaying.textContent = live[cur] ? `${live[cur].title}, ${cur + 1} of ${live.length}` : '';
 };
 const step = d => { cur = (cur + d + live.length) % live.length; flipped = false; layout(); };
@@ -512,6 +546,7 @@ const apply = () => {
   $('#s-sound').checked = sound;
   $('#s-calm').checked = calm;
   $('#s-music').checked = state.music;
+  syncClips();
   music();
   $(`input[name=fx][value=${isLite() ? 'lite' : 'ultra'}]`).checked = true;
   const k = !hasGL ? '' : `gl-${isLite()}-${calm}`;
