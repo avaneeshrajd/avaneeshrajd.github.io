@@ -183,3 +183,68 @@ export function createBgm(ctx) {
     }
   };
 }
+
+// Phones play the same three tracks from files. Playback runs on the audio thread, so a busy page cannot make it stutter.
+// Each file holds the 8-bar loop with half a second of the neighbouring bars on both sides, which hides the seam.
+const LOOP = STEP * 128, PAD = .5;
+export function createLoops(ctx) {
+  const master = ctx.createGain(), tracks = {};
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+  let want = 'synth', quick = false, on = false, origin = null;
+
+  const load = name => tracks[name] ||= fetch(`assets/music/${name}.mp3`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(data => new Promise((ok, fail) => ctx.decodeAudioData(data, ok, fail)))
+    .then(buffer => {
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(master);
+      return { buffer, gain, source: null };
+    })
+    .catch(() => { delete tracks[name]; return null; });
+  const fade = (param, to, seconds) => {
+    const t = ctx.currentTime;
+    param.cancelScheduledValues(t);
+    param.setTargetAtTime(to, t, seconds / 4);
+  };
+  const silence = (k, seconds) => {
+    if (!k.source) return;
+    fade(k.gain.gain, 0, seconds);
+    k.source.stop(ctx.currentTime + seconds * 2);
+    k.source = null;
+  };
+  const sync = async () => {
+    const name = want, seconds = quick ? .8 : 3, next = await load(name);
+    if (!on || name !== want || !next) return;
+    Object.entries(tracks).forEach(([other, p]) => { if (other !== name) p.then(k => { if (k && want !== other) silence(k, seconds); }); });
+    if (next.source) return;
+    const t = ctx.currentTime + .05;
+    origin ??= t;
+    const source = next.source = ctx.createBufferSource();
+    source.buffer = next.buffer;
+    source.loop = true;
+    source.loopStart = PAD;
+    source.loopEnd = PAD + LOOP;
+    source.connect(next.gain);
+    source.start(t, PAD + (t - origin) % LOOP);
+    fade(next.gain.gain, 1, seconds);
+  };
+
+  return {
+    master,
+    zone(name, fast = false) { if (name === want) return; want = name; quick = fast; if (on) sync(); },
+    start() {
+      if (on) return;
+      on = true;
+      fade(master.gain, 1, 1);
+      sync();
+    },
+    stop() {
+      if (!on) return;
+      on = false;
+      fade(master.gain, 0, .4);
+      Object.values(tracks).forEach(p => p.then(k => { if (k && !on) silence(k, .4); }));
+    }
+  };
+}

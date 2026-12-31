@@ -1,4 +1,4 @@
-import { createBgm } from './bgm.js';
+import { createBgm, createLoops } from './bgm.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = document.documentElement;
 const LEVELS = [['home', 'Home'], ['about', 'Player Card'], ['skills', 'Skill Tree'], ['missions', 'Missions'], ['quests', 'Quest Log'], ['achievements', 'Achievements'], ['contact', 'Contact']];
@@ -33,7 +33,7 @@ const plain = () => isLite() || state.calm;
 let actx;
 const wake = () => {
   if (!state.sound) return;
-  try { actx ||= new AudioContext(); actx.resume().then(music); } catch { /* audio unavailable */ }
+  try { actx ||= new AudioContext({ latencyHint: autoLite ? 'playback' : 'interactive' }); actx.resume().then(music); } catch { /* audio unavailable */ }
 };
 const SOUNDS = {
   hover: [[880, 0, .04, 'sine', .025]], click: [[330, 0, .06, 'square', .035], [660, .05, .07, 'square', .03]],
@@ -59,7 +59,7 @@ const TRACK = { home: 'synth', missions: 'synth' };
 const music = () => {
   const on = state.sound && state.music && !document.hidden && actx?.state === 'running';
   if (!on) return bgm?.stop();
-  bgm ||= createBgm(actx);
+  bgm ||= autoLite ? createLoops(actx) : createBgm(actx);
   bgm.zone(warping ? 'epic' : TRACK[place] || 'ambient', warping);
   bgm.start();
 };
@@ -123,6 +123,9 @@ const spy = new IntersectionObserver(es => es.forEach(e => {
   if (id === 'contact') achieve('hire', 'Hire Me!', 'Opened Contact');
   if (seen.size === LEVELS.length) achieve('explorer', 'Explorer', 'Visited all sections');
 }), { rootMargin: '-45% 0px -50% 0px' });
+// Lite mode pauses the looping animations of sections that are off screen.
+const near = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('away', !e.isIntersecting)), { rootMargin: '100px' });
+LEVELS.forEach(([id]) => near.observe(document.getElementById(id)));
 const watch = () => { spy.disconnect(); LEVELS.forEach(([id]) => spy.observe(document.getElementById(id))); };
 
 const secret = () => coins.size < 5

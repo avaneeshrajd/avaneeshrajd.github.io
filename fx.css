@@ -331,3 +331,11 @@ html{transition:--zone .9s,--zone2 .9s,--sky .9s}
 .verify:hover{color:#fff}
 @media(min-width:700px) and (max-width:1079px){.trophies{grid-template-columns:1fr 1fr}}
 @media(min-width:1080px){.trophies{grid-template-columns:repeat(4,1fr)}.trophies li{padding:22px 16px;gap:12px}}
+
+/* Lite mode (phones): remove the effects that force repeated full-page style, layout or paint work */
+#gl{bottom:auto;height:100vh}
+html.lite{transition:none}
+.lite .hud{background:rgba(7,6,15,.95);backdrop-filter:none;-webkit-backdrop-filter:none}
+.lite .panel{backdrop-filter:none;-webkit-backdrop-filter:none}
+.lite .anim::before,.lite .open i,.lite #hots button::before{animation:none}
+.lite section.away :is(*,*::before,*::after){animation-play-state:paused}

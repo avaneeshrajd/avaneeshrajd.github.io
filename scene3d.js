@@ -17,6 +17,14 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     import('three/addons/environments/RoomEnvironment.js'),
     import('three/addons/utils/BufferGeometryUtils.js')
   ]);
+  // On phones the scene is built in short slices, so taps, scrolling and sound keep working while it loads.
+  let slice = performance.now();
+  const breathe = async () => {
+    if (lite && performance.now() - slice > 8) {
+      await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+      slice = performance.now();
+    }
+  };
   const post = bloomOn ? await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
     import('three/addons/postprocessing/RenderPass.js'),
@@ -30,6 +38,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   const renderer = new T.WebGLRenderer({ canvas, antialias: !post, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.localClippingEnabled = true;
+  renderer.debug.checkShaderErrors = !lite;
   const scene = new T.Scene();
   scene.background = new T.Color(MOODS[0]);
   scene.fog = new T.FogExp2(MOODS[0], .018);
@@ -52,7 +61,12 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   const cut = new T.Plane(new T.Vector3(0, -1, 0), 1e4), cutInv = new T.Plane(new T.Vector3(0, 1, 0), -1e4);
   const wire = new T.LineBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: .75, clippingPlanes: [cutInv], fog: false });
   const wires = [];
-  const phys = o => new T.MeshPhysicalMaterial({ clippingPlanes: [cut], fog: false, ...o });
+  // Clearcoat and iridescence are costly per pixel, so phones get the standard material.
+  const phys = o => {
+    if (!lite) return new T.MeshPhysicalMaterial({ clippingPlanes: [cut], fog: false, ...o });
+    const { clearcoat, clearcoatRoughness, iridescence, ...base } = o;
+    return new T.MeshStandardMaterial({ clippingPlanes: [cut], fog: false, ...base });
+  };
   const glow = (r, g, b) => new T.MeshBasicMaterial({ color: new T.Color(r, g, b), clippingPlanes: [cut], fog: false });
   const M = {
     body: phys({ color: 0x15151f, roughness: .5, metalness: .15, clearcoat: 1, clearcoatRoughness: .22 }),
@@ -113,6 +127,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   const Q = Math.PI / 2;
   mesh(block(2.9, 1.35, .55, .7, .14), M.body, part(0, 0, 0));
   mesh(block(3.24, 1.69, .72, .05, 0, [3.1, 1.55, .66]), M.strip, part(0, 0, .35), 0, 0, .2);
+  await breathe();
   const visor = part(0, 0, .9);
   mesh(block(2.45, .95, .4, .05, .05), M.visor, visor, 0, 0, .54);
   const cams = part(0, 0, 1.6);
@@ -123,16 +138,19 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     mesh(rim, M.grey, cams, x, y, .68);
   });
   [[-.28, .36], [.28, .36], [0, -.36]].forEach(([x, y]) => mesh(dot, M.grey, cams, x, y, .61));
+  await breathe();
   const eyes = part(0, 0, -1.1);
   [-.58, .58].forEach(x => {
     mesh(new T.CylinderGeometry(.42, .46, .2, 32), M.gloss, eyes, x, 0, -.58, Q);
     mesh(new T.CylinderGeometry(.36, .36, .04, 32), M.glass, eyes, x, 0, -.69, Q);
   });
   mesh(block(2.55, 1.1, .5, .3, .13, [2.15, .74, .34]), M.foam, part(0, 0, -2), 0, 0, -.78);
+  await breathe();
   const strap = part(0, .1, -2.8);
   const tube = (pts, r) => new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), lite ? 32 : 64, r, 8);
   mesh(tube([[-1.55, 0, -.2], [-1.72, .03, -1.1], [-1.2, .1, -2.4], [0, .14, -3], [1.2, .1, -2.4], [1.72, .03, -1.1], [1.55, 0, -.2]], .1), M.strap, strap);
   mesh(tube([[0, .78, -.2], [0, 1.25, -1.1], [0, 1.05, -2.3], [0, .16, -3]], .075), M.strap, strap);
+  await breathe();
   const pads = [-1, 1].map(s => {
     const g = part(s * .9, -.35, .3, s * 2.5, -.7, .5);
     g.rotation.set(.15, -s * .25, s * -.12);
@@ -181,6 +199,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     map.colorSpace = T.SRGBColorSpace;
     return new T.MeshBasicMaterial({ map, clippingPlanes: [cut], fog: false, toneMapped: false });
   };
+  await breathe();
   dev = devices[1];
   mesh(block(2.95, 1.75, .1, .1, .04), M.body, part(0, 0, 0, -.55, .45, 0));
   mesh(new T.PlaneGeometry(2.86, 1.61), screenArt(1024, 576, false), part(0, 0, .9, -.55, .47, .1));
@@ -196,6 +215,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   mesh(new T.BoxGeometry(2.02, .015, .7), M.ring, board, 0, -.045, 0);
   const rat = mesh(new T.SphereGeometry(.17, 20, 14), M.body, part(.4, -.25, 1.1, .75, -1.27, 1.05));
   rat.scale.set(.75, .5, 1.2);
+  await breathe();
   const tower = part(1.1, 0, 0, 1.75, -.12, -.1);
   mesh(new T.BoxGeometry(.86, 2.35, 1.5), M.body, tower);
   const fans = part(1.1, 0, .9, 1.75, -.12, -.1);
@@ -205,6 +225,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     for (let k = 0; k < 3; k++) mesh(new T.BoxGeometry(.44, .05, .015), M.grey, fans, 0, y, .765).rotation.z = k * Math.PI / 3;
   });
 
+  await breathe();
   dev = devices[2];
   const bodyBack = part(0, 0, -1.3);
   mesh(block(1.38, 2.82, .24, .04, .03), M.body, bodyBack, 0, 0, -.06);
@@ -212,6 +233,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   [[-.48, 1.13], [-.28, 1.13], [-.48, .91]].forEach(([x, y]) => mesh(new T.CylinderGeometry(.075, .075, .05, 20), M.glass, bodyBack, x, y, -.17, Q));
   mesh(block(1.5, 2.94, .3, .1, 0, [1.36, 2.8, .24]), M.grey, part(0, 0, 0));
   mesh(new T.BoxGeometry(.72, 1.5, .05), M.strap, part(0, 0, -.7), .2, -.4, 0);
+  await breathe();
   const pcb = part(0, 0, -.3);
   mesh(new T.BoxGeometry(1.1, .7, .03), M.grey, pcb, 0, .85, 0);
   mesh(new T.BoxGeometry(.3, .3, .04), M.ring, pcb, 0, .85, .02);
@@ -229,6 +251,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   };
   const hotList = hots ? [...hots.querySelectorAll('[data-hot]')].map(el => ({ el, obj: marks[el.dataset.hot] })) : [];
 
+  await breathe();
   /* ---------- World ---------- */
   const time = { value: 0 }, camZ = { value: 0 }, px = { value: 1 }, neonA = { value: new T.Color(NEON[0][0]) }, neonB = { value: new T.Color(NEON[0][1]) }, ground = { value: new T.Color(0) }, gridU = { value: 1 }, starU = { value: 1 }, glowU = { value: new T.Color(HORIZON[0]) }, warpU = { value: 0 }, portalA = { value: 0 };
   const shader = (uniforms, vertexShader, fragmentShader, extra) => new T.ShaderMaterial({
@@ -310,6 +333,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     movers.push({ o, fly: (i % 2 ? 1 : -1) * rnd(5, 10), k: i });
   }
 
+  await breathe();
   const west = world(1);
   const wood = flat('#5a3218');
   for (let i = 0; i < some(18); i++) [-1, 1].forEach(s => {
@@ -342,6 +366,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     west.add(c);
   }
 
+  await breathe();
   const arena = world(2);
   for (let i = 0; i < some(34); i++) {
     const o = put(arena, i % 3 ? new T.TetrahedronGeometry(1) : new T.OctahedronGeometry(1), [flat('#d93646'), flat('#23303f'), flat('#e9e4d8')][i % 3], (i % 2 ? 1 : -1) * rnd(7, 26), rnd(1, 15), rnd(-65, 0));
@@ -367,6 +392,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   arena.add(relic);
   movers.push({ o: relic, spin: .4, bob: .5, y: 5, k: 0 });
 
+  await breathe();
   const vice = world(3), frond = new T.ConeGeometry(.42, 3.4, 4);
   frond.translate(0, 1.7, 0);
   frond.scale(1, 1, .18);
@@ -402,6 +428,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     movers.push({ o, drive: -s * rnd(9, 14), k: i });
   }
 
+  await breathe();
   const field = world(4);
   for (let i = 0; i < some(9); i++) {
     const s = i % 2 ? 1 : -1, x = s * rnd(12, 26), z = -14 - i * 6, w = rnd(3.4, 5), h = rnd(2.6, 4.6);
@@ -447,6 +474,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   }
   put(field, new T.CylinderGeometry(58, 58, 60, 40, 1, true), new T.MeshBasicMaterial({ color: '#3f9cff', transparent: true, opacity: .06, side: T.BackSide, depthWrite: false, fog: false }), 0, 28, -36);
 
+  await breathe();
   const isles = world(5);
   for (let i = 0; i < some(12); i++) {
     const g = new T.Group(), r = rnd(1.8, 4), s = i % 2 ? 1 : -1;
@@ -483,6 +511,7 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
   movers.push({ o: balloon, spin: .2, bob: 1, y: 13, k: 3 });
 
   // Block world: instanced cubes with a tiny pixel texture tinted per block.
+  await breathe();
   const blocks = world(6);
   blocks.position.z -= 24;
   const pix = document.createElement('canvas'), pg = pix.getContext('2d'), B = 2;
@@ -562,8 +591,8 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     used.forEach(o => { o.removeFromParent(); o.geometry.dispose(); });
     sets.forEach((list, mat) => { group.add(new T.Mesh(mergeGeometries(list), mat)); list.forEach(g => g.dispose()); });
   };
-  movers.forEach(m => { if (m.o.isGroup) bake(m.o); });
-  worlds.forEach(g => bake(g, movers.map(m => m.o)));
+  for (const m of movers) if (m.o.isGroup) { bake(m.o); await breathe(); }
+  for (const g of worlds) { bake(g, movers.map(m => m.o)); await breathe(); }
 
   const SUN = [[0, 0, 15, '#ffe0a0', '#ff5a24', 24], [1, 0, 15, '#ffe0a0', '#ff5a24', 24], [0, 1, 20, '#ffd65a', '#ff3f9a', 9], [1, 1, 20, '#ffd65a', '#ff3f9a', 9], [.75, 0, 7, '#fff6d8', '#ffe2a0', 30], [.9, 0, 8, '#fff6d8', '#ffe98a', 30], [1, 0, 8, '#fffbe0', '#fff0a8', 30, 1]]
     .map(([o, s, r, a, b, y, q = 0]) => ({ o, s, r, y, q, a: new T.Color(a), b: new T.Color(b) }));
@@ -670,7 +699,8 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     s.renderOrder = 6;
     return s;
   };
-  const trees = groups.map((name, g) => {
+  const trees = [];
+  const plant = (name, g) => {
     const list = skills.map((s, i) => ({ s, i })).filter(o => o.s.group === name).sort((a, b) => a.s.name.length - b.s.name.length);
     const hex = list[0].s.color, color = new T.Color(hex), n = list.length;
     // The longest names take the top and bottom, where a label has the full width; the shortest sit beside the title.
@@ -734,11 +764,12 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     const spark = new T.Mesh(new T.SphereGeometry(4, 10, 8), new T.MeshBasicMaterial({ color: '#ffffff', fog: false }));
     tree.add(spark);
     return { cell, tree, title, hub, gyro, cloud, curves, spark, mats: [beam, ball, core, rimM], lit: 1, grown: 0 };
-  });
+  };
+  for (const [g, name] of groups.entries()) { trees.push(plant(name, g)); await breathe(); }
   let hover = -1, pinned = -1, spin = 0, squad = -1;
   const tell = () => onSkill(hover >= 0 ? hover : pinned, pinned >= 0 && (hover < 0 || hover === pinned));
   const v = new T.Vector3();
-  const toScreen = o => { v.project(cam); o.x = (v.x * .5 + .5) * innerWidth; o.y = (.5 - v.y * .5) * innerHeight; return o; };
+  const toScreen = o => { v.project(cam); o.x = (v.x * .5 + .5) * W; o.y = (.5 - v.y * .5) * H; return o; };
   const pick = e => {
     let best = -1, dist = 44;
     const s = {};
@@ -804,9 +835,12 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     sizes = els.map(e => e.offsetHeight || 1);
     aboutY = at($('#about .sec-h') || els[1]);
   };
+  let sharp = lite ? 1.25 : 1.5;
   const resize = () => {
-    W = innerWidth; H = innerHeight;
-    const pr = Math.min(devicePixelRatio || 1, lite ? 1.25 : 1.5);
+    // The canvas is as tall as the largest viewport, so a phone's sliding address bar does not reallocate it mid-scroll.
+    const w = innerWidth, h = canvas.clientHeight || innerHeight, pr = Math.min(devicePixelRatio || 1, sharp);
+    if (w === W && h === H && pr === renderer.getPixelRatio()) return measure();
+    W = w; H = h;
     renderer.setPixelRatio(pr);
     renderer.setSize(W, H, false);
     if (composer) { composer.setPixelRatio(pr); composer.setSize(W, H); }
@@ -874,8 +908,21 @@ export async function createScene({ canvas, lite, calm, alive, skills, hots, onE
     }
   };
 
+  // Phones draw the scene at 30 FPS. If one still cannot keep up, the resolution drops in steps.
+  let slow = 0, frames = 0;
+  const pace = gap => {
+    if (gap > 250) return;
+    slow += gap;
+    if (++frames < 45) return;
+    if (slow / frames > 42 && sharp > .75) { sharp -= .25; resize(); }
+    slow = frames = 0;
+  };
   const frame = ms => {
     raf = requestAnimationFrame(frame);
+    if (lite) {
+      if (ms - last < 28) return;
+      pace(ms - last);
+    }
     const dt = Math.min(.05, Math.max(0, (ms - last) / 1000));
     last = ms;
     if (!calm) now += dt;
@@ -1010,6 +1057,28 @@ const tone = smooth((P - mood - .55) / .45), mix = (x, y) => x + (y - x) * tone;
     if (!dead && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); }
   };
   const io = new IntersectionObserver(es => { visible = es[es.length - 1].isIntersecting; run(); });
+  if (lite) {
+    // Compile shaders in the background before the first frame; the time limit covers drivers that never report back.
+    await breathe();
+    await Promise.race([renderer.compileAsync(scene, cam).catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+    // Then draw each part once while the canvas is still hidden, so its upload cost is not paid in one frame or mid-scroll.
+    const pieces = [stars, floor, ...parts, ...worlds, portal, ...trees.map(t => t.cell)], lids = [...devices, orbs];
+    const shown = [...pieces, ...lids].map(o => [o, o.visible]);
+    pieces.forEach(o => { o.visible = false; });
+    lids.forEach(o => { o.visible = true; });
+    for (const o of pieces) {
+      if (!alive()) break;
+      o.visible = true;
+      // Parts outside the camera's view must be drawn as well.
+      const culled = [];
+      o.traverse(x => { if (x.frustumCulled) { x.frustumCulled = false; culled.push(x); } });
+      renderer.render(scene, cam);
+      culled.forEach(x => { x.frustumCulled = true; });
+      o.visible = false;
+      await breathe();
+    }
+    shown.forEach(([o, on]) => { o.visible = on; });
+  }
   io.observe(canvas);
   on(document, 'visibilitychange', run);
   run();

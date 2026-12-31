@@ -150,7 +150,11 @@
   /* Fine pointer effects: tilt, magnetic buttons, parallax, crosshair */
   const mouse = { x: 0, y: 0 };
   if (fine && !calm) {
-    if (window.VanillaTilt) VanillaTilt.init($$('.card'), { max: 5, speed: 600, glare: true, 'max-glare': .22, perspective: 1200 });
+    // Loaded here so phones, which never use it, do not wait for it.
+    const tilt = document.createElement('script');
+    tilt.src = 'https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js';
+    tilt.addEventListener('load', () => VanillaTilt.init($$('.card'), { max: 5, speed: 600, glare: true, 'max-glare': .22, perspective: 1200 }));
+    document.head.append(tilt);
 
     $$('.btn').forEach(b => {
       b.addEventListener('pointermove', e => {
@@ -227,12 +231,14 @@
     const loop = t => { draw(Math.min(.05, (t - last) / 1000)); last = t; raf = requestAnimationFrame(loop); };
     const run = () => {
       cancelAnimationFrame(raf);
-      if (!document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); }
+      if (!document.hidden && !calm && !root.classList.contains('gl-on')) { last = performance.now(); raf = requestAnimationFrame(loop); }
     };
     size();
     run();
     addEventListener('resize', size);
     document.addEventListener('visibilitychange', run);
+    // The 3D scene hides this canvas, so stop drawing it while the scene is on.
+    new MutationObserver(run).observe(root, { attributes: true, attributeFilter: ['class'] });
   }
 
   /* Hero 3D scene */
